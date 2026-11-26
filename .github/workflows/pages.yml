@@ -18,6 +18,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Decode PNG assets
+        run: |
+          python3 <<'PY'
+          import base64, pathlib
+          mapping = {
+            '_b64/icon-192.png.b64': 'icon-192.png',
+            '_b64/icon-512.png.b64': 'icon-512.png',
+            '_b64/logos_v3-icon.png.b64': 'logos/v3-icon.png',
+            '_b64/logos_v3-logo.png.b64': 'logos/v3-logo.png',
+            '_b64/logos_v3-logo-on-bg.png.b64': 'logos/v3-logo-on-bg.png',
+          }
+          for src, dest in mapping.items():
+              p = pathlib.Path(src)
+              if not p.exists():
+                  print('skip missing', src)
+                  continue
+              out = pathlib.Path(dest)
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_bytes(base64.b64decode(p.read_text().strip()))
+              print('wrote', dest, out.stat().st_size)
+          PY
       - name: Ensure Pages is enabled
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -32,7 +53,7 @@ jobs:
             -d '{"build_type":"workflow"}')
           echo "POST /pages => $CODE"
           cat /tmp/pages-out.json
-          # 201 created, 409 already exists, otherwise try putting source
+          echo
           if [ "$CODE" != "201" ] && [ "$CODE" != "409" ]; then
             curl -sS -X PUT \
               -H "Accept: application/vnd.github+json" \
